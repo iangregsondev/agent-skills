@@ -12,6 +12,7 @@
     "agents",
     "audit",
     "changesets",
+    "code-review",
     "dependencies",
     "engineering",
     "explanation",
@@ -25,6 +26,7 @@
   "skills": [
     "./skills/engineering/agent-config-audit",
     "./skills/engineering/changeset",
+    "./skills/engineering/deep-review",
     "./skills/engineering/dep-updates-combiner",
     "./skills/engineering/tdd",
     "./skills/learning/explain-clearly",
