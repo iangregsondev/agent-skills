@@ -245,6 +245,8 @@ importers:
 
   skills/engineering/changeset: {}
 
+  skills/engineering/deep-review: {}
+
   skills/engineering/dep-updates-combiner: {}
 
   skills/engineering/tdd: {}

@@ -20,6 +20,7 @@ its description says what it's tied to rather than hiding it.
 | ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------- |
 | [`agent-config-audit`](skills/engineering/agent-config-audit)           | engineering | Sweeps a repo's agent config for pointers, commands and facts that stopped being true.  |
 | [`changeset`](skills/engineering/changeset)                             | engineering | Writes a changeset file directly, since the interactive prompts an agent can't answer.  |
+| [`deep-review`](skills/engineering/deep-review)                         | engineering | Runs several reviewers over a pull request, checks every finding, and gives one report. |
 | [`dep-updates-combiner`](skills/engineering/dep-updates-combiner)       | engineering | Collapses many open dependency-update PRs into one branch and PR, so CI runs once.      |
 | [`tdd`](skills/engineering/tdd)                                         | engineering | Test-driven development gated on user approval of the failing test.                     |
 | [`explain-clearly`](skills/learning/explain-clearly)                    | learning    | Explains in full the first time — terms defined, steps literal, nothing hand-waved.     |
@@ -72,14 +73,14 @@ name is namespaced — `/iangregson-skills:tdd` rather than `/tdd`.
 Invocation is a model judgment, not a keyword match. To make a skill fire
 reliably in a given repo, use its vocabulary in that repo's `CLAUDE.md`.
 
-Five fire by name only: `mentor`, `walkthrough`, `explain-clearly`,
-`us-english-spelling-sweep` and `agent-config-audit`. Each one changes how the
-whole session runs, or spends it on a repo-wide sweep, so the decision to start
-one is yours. They carry `disable-model-invocation: true`, which keeps them out
-of the list the agent chooses from — a Claude Code field, so under another
-harness they can still fire on their own. Each one therefore says the same thing
-in its body, where every harness reads it, and stands down if it was not you who
-started it.
+Six fire by name only: `mentor`, `walkthrough`, `explain-clearly`,
+`us-english-spelling-sweep`, `agent-config-audit` and `deep-review`. Each one
+changes how the whole session runs, or spends it on a repo-wide sweep or many
+agents, so the decision to start one is yours. They carry
+`disable-model-invocation: true`, which keeps them out of the list the agent
+chooses from — a Claude Code field, so under another harness they can still fire
+on their own. Each one therefore says the same thing in its body, where every
+harness reads it, and stands down if it was not you who started it.
 
 ## Structure
 
@@ -89,6 +90,7 @@ skills/
     <skill-name>/
       SKILL.md        # frontmatter (name, description) + the process
       package.json    # workspace member; keywords carry the category
+      references/     # optional: detail SKILL.md links to, read only when needed
 ```
 
 Buckets group skills by domain (`engineering/`, `productivity/`, …). Nesting is
@@ -96,10 +98,11 @@ free-form — the workspace glob is `skills/**`, and the plugin manifest lists
 skill paths explicitly, so neither depends on a fixed depth.
 
 `tests/skills.test.ts` validates every skill that exists: frontmatter, that the
-name matches its directory, that it is registered for publication, and that no
+name matches its directory, that it is registered for publication, that every
+reference file is linked from `SKILL.md` and those links resolve, and that no
 language, runner or package manager has leaked into its prose beyond what the
-skill lists under `metadata.assumes` — a list every skill here is currently empty
-of.
+skill lists under `metadata.assumes`. Only `deep-review` lists anything there:
+git and GitHub.
 
 ## Development
 

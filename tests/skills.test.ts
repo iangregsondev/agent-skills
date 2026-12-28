@@ -156,6 +156,16 @@ describe.each(skills.map((p) => [relative(ROOT, p), p]))("%s", (rel, path) => {
   // Reference files ship with the skill, so they carry the same rule.
   const markdown = [join(path, "SKILL.md"), ...findMarkdown(join(path, "references"))];
 
+  it("links every reference file, and only ones that exist", () => {
+    // Both halves fail silently: a dead link leaves the agent without the step it was
+    // sent for, and an unlinked file ships without anything ever telling it to read it.
+    const linked = [...source.matchAll(/\]\((?:\.\/)?(references\/[^)#\s]+\.md)/g)].map(
+      (m) => m[1],
+    );
+    const present = findMarkdown(join(path, "references")).map((f) => relative(path, f));
+    expect([...new Set(linked)].sort()).toEqual(present.sort());
+  });
+
   // Tool-agnostic is what we aim for, not something a skill has to be. One genuinely
   // about a single stack lists what it takes for granted in `metadata.assumes` —
   // comma-separated. Those names stop counting as leaks; everything else still does.
