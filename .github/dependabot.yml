@@ -24,6 +24,17 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # Hold back Changesets majors: CLI v3 and changesets/action v2 only work
+    # together, and Dependabot proposes them in separate PRs. CI never runs
+    # release.yml, so either PR can pass its checks and still break releases.
+    # Upgrade the @changesets packages, the action and release.yml in one
+    # change, then remove this rule and the matching one under github-actions.
+    #
+    # Security updates ignore this rule, so one could still propose half of the
+    # upgrade. Don't merge that PR alone.
+    ignore:
+      - dependency-name: "@changesets/*"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore"
       include: "scope"
@@ -42,6 +53,11 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # The other half of the Changesets hold-back. See the npm entry above for
+    # why; remove both rules together.
+    ignore:
+      - dependency-name: "changesets/action"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "ci"
       include: "scope"
