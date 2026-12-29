@@ -9,9 +9,9 @@
 // that only exists on one machine.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const files = execFileSync(
   "git",
@@ -25,18 +25,29 @@ const stage = mkdtempSync(join(tmpdir(), "validate-plugin-"));
 
 try {
   for (const file of files) {
-    const target = join(stage, file);
-    mkdirSync(dirname(target), { recursive: true });
     // A path git still tracks but the working tree has deleted is not shipped either.
+    // Leave creating parent folders to cpSync, which does it only once it has found the
+    // file: an empty folder left for a deleted skill is enough for validation to pass.
     try {
-      cpSync(file, target);
+      cpSync(file, join(stage, file));
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
   }
   execFileSync("claude", ["plugin", "validate", stage, "--strict"], { stdio: "inherit" });
 } catch (error) {
-  process.exitCode = typeof error.status === "number" ? error.status : 1;
+  if (typeof error.status === "number") {
+    // `claude` ran, and has already printed what it found.
+    process.exitCode = error.status;
+  } else {
+    const claudeMissing = error.code === "ENOENT" && error.path === "claude";
+    console.error(
+      claudeMissing
+        ? "`claude` wasn't found. Run `vp install`, then `vp run validate:plugin`."
+        : error,
+    );
+    process.exitCode = 1;
+  }
 } finally {
   rmSync(stage, { recursive: true, force: true });
 }
