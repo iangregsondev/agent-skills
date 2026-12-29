@@ -109,6 +109,13 @@ it("a skill cannot exist without a plugin manifest to publish it", () => {
     expect(promoted, "skills/ exists but .claude-plugin/plugin.json does not").not.toBeNull();
 });
 
+// `claude plugin validate` only checks that each listed folder exists, so one that has
+// lost its SKILL.md still passes and ships a skill that cannot load.
+it("lists only skills that have a SKILL.md", () => {
+  const missing = (promoted ?? []).filter((path) => !existsSync(join(ROOT, path, "SKILL.md")));
+  expect(missing, `listed in plugin.json without a SKILL.md: ${missing.join(", ")}`).toEqual([]);
+});
+
 // The catalogue at iangregsondev/claude-marketplace is the one marketplace offering this
 // plugin. A manifest here would be a second, and both would offer the name
 // `iangregson-skills` — of which only one can be installed at a time, with nothing
@@ -218,16 +225,51 @@ describe.each(skills.map((p) => [relative(ROOT, p), p]))("%s", (rel, path) => {
  * as an unknown element and its sanitizer drops the whole thing — text that reads
  * correctly in the repo silently loses a phrase on the rendered page. Backticks are
  * the fix, so the check is for placeholders left bare rather than for angle brackets.
+ *
+ * GitHub also drops one that a line break splits. Across lines only plain words count,
+ * because ordinary text can hold a `<` on one line and a `>` on a later one. A blank line
+ * ends the paragraph, so nothing matches across one.
  */
 function htmlLikeTags(source: string): string[] {
-  const stripped = source
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/^(?: {4}|\t).*$/gm, "")
-    .replace(/`[^`\n]*`/g, "");
+  const prose = source.replace(/```[\s\S]*?```/g, "").replace(/^(?: {4}|\t).*$/gm, "");
   const allowed = new Set(["<br>", "<br/>", "<br />"]);
-  const found = stripped.match(/<[A-Za-z!/][^>\n]*>/g) ?? [];
+  const onOneLine = prose.replace(/`[^`\n]*`/g, "").match(/<[A-Za-z!/][^>\n]*>/g) ?? [];
+  // Inline code can cross a line break too, but only this search allows for it: a stray
+  // backtick then pairs with one on a later line and hides everything in between. The
+  // backticks left behind stop the words either side of the code from joining into a tag.
+  const withoutCode = prose.replace(/`(?:[^`\n]|\n(?![ \t]*\n))*`/g, "``");
+  const words = /<[A-Za-z][A-Za-z0-9-]*(?:(?:[ \t]+|[ \t]*\n[ \t]*)[A-Za-z_:][\w:.-]*)*[ \t]*>/g;
+  const split = (withoutCode.match(words) ?? []).filter((tag) => tag.includes("\n"));
+  const found = [...onOneLine, ...split];
   return [...new Set(found.filter((tag) => !allowed.has(tag.toLowerCase())))];
 }
+
+describe("htmlLikeTags", () => {
+  it.each([
+    ["on one line", "say <why it matters> here", "<why it matters>"],
+    ["split across two lines", "say <why it\nmatters> here", "<why it\nmatters>"],
+    ["split with an indent", "- say <why it\n  matters> here", "<why it\n  matters>"],
+    ["split across three lines", "say <why\nit\nmatters> here", "<why\nit\nmatters>"],
+    ["after a stray backtick", "- the ` key\n- <why it matters> and `x`", "<why it matters>"],
+  ])("finds a placeholder %s", (_label, source, tag) => {
+    expect(htmlLikeTags(source)).toEqual([tag]);
+  });
+
+  // GitHub keeps the text in every one of these.
+  it.each([
+    ["a comparison split across lines", "if a < b and\nc > d"],
+    ["punctuation no tag could contain", "if a <b, and\nc> d"],
+    ["a blank line in between", "say <why it\n\nmatters> here"],
+    ["a quote on the next line", "if a <b\n> quoted"],
+    ["separate list items", "- a <b\n- c> d"],
+    ["inline code on one line", "say `<why it matters>` here"],
+    ["inline code split across lines", "say `use <why it\nmatters> now` here"],
+    ["inline code between the brackets", "say <why `x`\nmatters> here"],
+    ["inline code after a stray backtick", "- the ` key\n- `<why it matters>` here"],
+  ])("ignores %s", (_label, source) => {
+    expect(htmlLikeTags(source)).toEqual([]);
+  });
+});
 
 /**
  * Changeset bodies become CHANGELOG.md entries and GitHub release notes, and both are
